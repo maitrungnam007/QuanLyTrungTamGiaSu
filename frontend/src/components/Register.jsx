@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { authAPI, otpAPI } from '../api/authApi'
+import { authAPI } from '../api/authApi'
 import { monHocAPI } from '../api/monhocApi'
 
 const defaultFormData = {
@@ -26,10 +26,6 @@ const defaultFormData = {
 }
 
 export default function Register({ onSwitchToLogin, onRegisterSuccess, onClose }) {
-  const [step, setStep] = useState(() => {
-    const saved = sessionStorage.getItem('registerStep')
-    return saved ? parseInt(saved) : 1
-  })
   const [formData, setFormData] = useState(() => {
     const saved = sessionStorage.getItem('registerForm')
     if (!saved) return defaultFormData
@@ -40,26 +36,14 @@ export default function Register({ onSwitchToLogin, onRegisterSuccess, onClose }
       subjectIds: Array.isArray(parsed?.subjectIds) ? parsed.subjectIds : []
     }
   })
-  const [otp, setOtp] = useState('')
-  const [otpToken, setOtpToken] = useState(() => sessionStorage.getItem('otpToken') || '')
   const [loading, setLoading] = useState(false)
-  const [sendingOtp, setSendingOtp] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [countdown, setCountdown] = useState(0)
   const [subjects, setSubjects] = useState([])
 
   useEffect(() => {
     sessionStorage.setItem('registerForm', JSON.stringify(formData))
   }, [formData])
-
-  useEffect(() => {
-    sessionStorage.setItem('registerStep', step.toString())
-  }, [step])
-
-  useEffect(() => {
-    if (otpToken) sessionStorage.setItem('otpToken', otpToken)
-  }, [otpToken])
 
   useEffect(() => {
     const fetchSubjects = async () => {
@@ -76,54 +60,12 @@ export default function Register({ onSwitchToLogin, onRegisterSuccess, onClose }
 
   const clearFormData = () => {
     sessionStorage.removeItem('registerForm')
-    sessionStorage.removeItem('registerStep')
-    sessionStorage.removeItem('otpToken')
   }
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value })
     setError('')
     setSuccess('')
-  }
-
-  const startCountdown = () => {
-    setCountdown(60)
-    const timer = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) { clearInterval(timer); return 0 }
-        return prev - 1
-      })
-    }, 1000)
-  }
-
-  const handleSendOtp = async () => {
-    if (!formData.email) {
-      setError('Vui lòng nhập email')
-      return
-    }
-    setSendingOtp(true)
-    setError('')
-    setSuccess('')
-
-    try {
-      const data = await otpAPI.send(formData.email)
-      if (data.status === 'success') {
-        setOtpToken(data.data.token)
-        setStep(2)
-        startCountdown()
-      } else {
-        setError(data.message || 'Không thể gửi OTP')
-      }
-    } catch (err) {
-      setError(err.message || 'Lỗi gửi OTP')
-    } finally {
-      setSendingOtp(false)
-    }
-  }
-
-  const handleResendOtp = async () => {
-    if (countdown > 0) return
-    await handleSendOtp()
   }
 
   const handleSubmit = async (e) => {
@@ -144,26 +86,7 @@ export default function Register({ onSwitchToLogin, onRegisterSuccess, onClose }
       return
     }
 
-    if (step === 1) {
-      setLoading(false)
-      await handleSendOtp()
-      return
-    }
-
-    if (!otp || otp.length !== 6) {
-      setError('Vui lòng nhập mã OTP 6 số')
-      setLoading(false)
-      return
-    }
-
     try {
-      const otpResult = await otpAPI.verify(otpToken, otp)
-      if (otpResult.status !== 'success') {
-        setError(otpResult.message || 'Mã OTP không đúng')
-        setLoading(false)
-        return
-      }
-
       let payload
       if (formData.role === 'gia_su') {
         payload = {
@@ -214,9 +137,6 @@ export default function Register({ onSwitchToLogin, onRegisterSuccess, onClose }
           sessionStorage.setItem('auth_session_active', '1')
           onRegisterSuccess?.(data.data)
         } else if (requiresApproval) {
-          setOtp('')
-          setOtpToken('')
-          setStep(1)
           setFormData(defaultFormData)
           setSuccess('Đăng ký thành công. Hồ sơ gia sư của bạn đang chờ Admin duyệt. Vui lòng đăng nhập lại sau khi được duyệt.')
           onSwitchToLogin?.()
@@ -268,64 +188,14 @@ export default function Register({ onSwitchToLogin, onRegisterSuccess, onClose }
         {/* Header */}
         <div className="mb-4">
           <h2 className="text-xl font-bold text-gray-900">
-            {step === 1 ? 'Đăng ký tài khoản' : 'Xác thực Email'}
+            Đăng ký tài khoản
           </h2>
           <p className="text-gray-500 text-sm mt-1">
-            {step === 1 ? 'Tạo tài khoản để sử dụng dịch vụ' : `Nhập mã OTP đã gửi đến ${formData.email}`}
+            Tạo tài khoản để sử dụng dịch vụ
           </p>
         </div>
 
-        {step === 2 ? (
-          /* OTP Form */
-          <form onSubmit={handleSubmit} className="space-y-4 max-w-sm mx-auto">
-            <div>
-              <label className="block text-gray-700 text-sm font-medium mb-1.5">Mã OTP</label>
-              <input
-                type="text"
-                value={otp}
-                onChange={(e) => {
-                  setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
-                  setError('')
-                }}
-                placeholder="Nhập mã 6 số"
-                className="w-full px-3 py-3 border-2 border-gray-200 rounded-lg text-center text-xl tracking-[0.5em] font-mono focus:border-red-500 focus:ring-0 outline-none text-gray-900 bg-white"
-                maxLength={6}
-                autoFocus
-              />
-            </div>
-
-            <div className="text-center text-sm">
-              {countdown > 0 ? (
-                <span className="text-gray-500">Gửi lại sau <span className="text-red-600 font-semibold">{countdown}s</span></span>
-              ) : (
-                <button type="button" onClick={handleResendOtp} disabled={sendingOtp} className="text-red-600 hover:underline font-medium">
-                  {sendingOtp ? 'Đang gửi...' : 'Gửi lại mã OTP'}
-                </button>
-              )}
-            </div>
-
-            {error && <p className="text-red-500 text-center text-sm">{error}</p>}
-            {success && <p className="text-green-600 text-center text-sm">{success}</p>}
-
-            <div className="flex gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => { setStep(1); setOtp(''); setError('') }}
-                className="flex-1 py-2.5 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition text-sm"
-              >
-                Quay lại
-              </button>
-              <button
-                type="submit"
-                disabled={loading || otp.length !== 6}
-                className="flex-1 py-2.5 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 disabled:opacity-50 transition text-sm"
-              >
-                {loading ? 'Đang xử lý...' : 'Xác nhận'}
-              </button>
-            </div>
-          </form>
-        ) : (
-          /* Register Form - Horizontal Layout */
+        {/* Register Form - Horizontal Layout */}
           <form onSubmit={handleSubmit}>
             <div className="flex gap-6">
               {/* Left Column - Account Info */}
@@ -640,13 +510,12 @@ export default function Register({ onSwitchToLogin, onRegisterSuccess, onClose }
             {/* Submit */}
             <button
               type="submit"
-              disabled={loading || sendingOtp}
+              disabled={loading}
               className="w-full py-2.5 mt-4 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 disabled:opacity-50 transition text-sm"
             >
-              {loading || sendingOtp ? 'Đang xử lý...' : 'Tiếp tục'}
+              {loading ? 'Đang xử lý...' : 'Đăng ký'}
             </button>
           </form>
-        )}
 
         {/* Footer */}
         <p className="text-center text-gray-500 text-sm mt-4">

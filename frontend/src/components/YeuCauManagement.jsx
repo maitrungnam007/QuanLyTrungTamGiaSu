@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { yeuCauAPI } from "../api/yeucauApi";
+import { dangKyAPI } from "../api/dangkyApi";
+import { lopHocAPI } from "../api/lophocApi";
 import {
   Plus,
   X,
@@ -12,6 +14,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getAbortSignal } from "../lib/requestUtils";
+
+const LOAI_BAT_BUOC_LOP = ["huy_lop", "nghi_hoc", "nghi_day"];
 
 export default function YeuCauManagement({ user }) {
   const [yeuCaus, setYeuCaus] = useState([]);
@@ -52,11 +56,56 @@ export default function YeuCauManagement({ user }) {
     trang_thai: "cho_duyet",
     nguoi_xu_ly_id: "1",
     ghi_chu_xu_ly: "",
+    lop_hoc_id: "",
+    dang_ky_id: "",
   });
+  const [lopOptions, setLopOptions] = useState([]);
 
   useEffect(() => {
     fetchYeuCaus();
   }, []);
+
+  useEffect(() => {
+    if (!user?.id || (user.role !== "phu_huynh" && user.role !== "gia_su")) return;
+    const fetchLopOptions = async () => {
+      try {
+        if (user.role === "phu_huynh") {
+          const res = await dangKyAPI.getByPhuHuynh(user.id);
+          setLopOptions(
+            (res.data || [])
+              .filter((dk) => !["tu_choi", "da_huy"].includes(dk.trang_thai))
+              .map((dk) => ({
+                key: `dk-${dk.dang_ky_id}`,
+                lop_hoc_id: dk.lop_hoc_id,
+                dang_ky_id: dk.dang_ky_id,
+                label: `${dk.ten_lop} - HS: ${dk.ten_hoc_sinh}`,
+              })),
+          );
+        } else {
+          const res = await lopHocAPI.getByGiaSu(user.id);
+          setLopOptions(
+            (res.data || [])
+              .filter((lop) => lop.trang_thai !== "dong")
+              .map((lop) => ({
+                key: `lop-${lop.lop_hoc_id}`,
+                lop_hoc_id: lop.lop_hoc_id,
+                dang_ky_id: "",
+                label: lop.ten_lop,
+              })),
+          );
+        }
+      } catch (error) {
+        console.error("Lỗi khi tải danh sách lớp:", error);
+      }
+    };
+    fetchLopOptions();
+  }, [user?.id, user?.role]);
+
+  const getSelectedLopKey = () => {
+    if (formData.dang_ky_id) return `dk-${formData.dang_ky_id}`;
+    if (formData.lop_hoc_id) return `lop-${formData.lop_hoc_id}`;
+    return "";
+  };
 
   const fetchYeuCaus = async () => {
     try {
@@ -88,6 +137,14 @@ export default function YeuCauManagement({ user }) {
     const signal = getAbortSignal(`yeu-cau-submit-${editingId || 'new'}`);
 
     try {
+      if (
+        user?.role !== "admin" &&
+        LOAI_BAT_BUOC_LOP.includes(formData.phan_loai) &&
+        !formData.lop_hoc_id
+      ) {
+        toast.warning("Vui lòng chọn lớp học liên quan");
+        return;
+      }
       if (editingId) {
         if (user?.role === "admin") {
           await yeuCauAPI.updateStatus(editingId, {
@@ -101,6 +158,8 @@ export default function YeuCauManagement({ user }) {
             phan_loai: formData.phan_loai,
             tieu_de: formData.tieu_de,
             noi_dung: formData.noi_dung,
+            lop_hoc_id: formData.lop_hoc_id,
+            dang_ky_id: formData.dang_ky_id,
           }, { signal });
           toast.success("Chỉnh sửa nội dung yêu cầu thành công!");
         }
@@ -138,6 +197,8 @@ export default function YeuCauManagement({ user }) {
       tieu_de: yeuCau.tieu_de,
       noi_dung: yeuCau.noi_dung,
       phan_loai: yeuCau.phan_loai || "mo_lop",
+      lop_hoc_id: yeuCau.lop_hoc_id || "",
+      dang_ky_id: yeuCau.dang_ky_id || "",
     });
     setShowModal(true);
   };
@@ -191,6 +252,8 @@ export default function YeuCauManagement({ user }) {
       trang_thai: "cho_duyet",
       nguoi_xu_ly_id: "1",
       ghi_chu_xu_ly: "",
+      lop_hoc_id: "",
+      dang_ky_id: "",
     });
     setEditingId(null);
   };
@@ -400,6 +463,14 @@ export default function YeuCauManagement({ user }) {
                         >
                           {yc.noi_dung}
                         </p>
+                        {yc.ten_lop && (
+                          <p
+                            className="text-xs text-blue-600 line-clamp-1 mt-0.5"
+                            title={yc.ten_lop}
+                          >
+                            Lớp: {yc.ten_lop}
+                          </p>
+                        )}
                       </div>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-700">
@@ -593,13 +664,21 @@ export default function YeuCauManagement({ user }) {
                   <div>
                     <p className="text-xs text-gray-500">Lớp học liên quan</p>
                     <p className="text-sm font-semibold text-gray-900 mt-1">
-                      {detailModal.data.lop_hoc_id || "Không có"}
+                      {detailModal.data.ten_lop ||
+                        (detailModal.data.lop_hoc_id
+                          ? `#${detailModal.data.lop_hoc_id}`
+                          : "Không có")}
+                      {detailModal.data.ten_hoc_sinh &&
+                        ` (HS: ${detailModal.data.ten_hoc_sinh})`}
                     </p>
                   </div>
                   <div>
                     <p className="text-xs text-gray-500">Gia sư liên quan</p>
                     <p className="text-sm font-semibold text-gray-900 mt-1">
-                      {detailModal.data.gia_su_id || "Không có"}
+                      {detailModal.data.ten_gia_su ||
+                        (detailModal.data.gia_su_id
+                          ? `#${detailModal.data.gia_su_id}`
+                          : "Không có")}
                     </p>
                   </div>
                 </div>
@@ -660,6 +739,9 @@ export default function YeuCauManagement({ user }) {
                           setFormData({
                             ...formData,
                             phan_loai: e.target.value,
+                            ...(e.target.value === "mo_lop"
+                              ? { lop_hoc_id: "", dang_ky_id: "" }
+                              : {}),
                           })
                         }
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:ring-2 focus:ring-blue-500"
@@ -678,6 +760,43 @@ export default function YeuCauManagement({ user }) {
                       </select>
                     </div>
                   </div>
+
+                  {formData.phan_loai !== "mo_lop" && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Lớp học liên quan{" "}
+                        {LOAI_BAT_BUOC_LOP.includes(formData.phan_loai) && (
+                          <span className="text-red-500">*</span>
+                        )}
+                      </label>
+                      <select
+                        value={getSelectedLopKey()}
+                        onChange={(e) => {
+                          const option = lopOptions.find(
+                            (o) => o.key === e.target.value,
+                          );
+                          setFormData({
+                            ...formData,
+                            lop_hoc_id: option?.lop_hoc_id || "",
+                            dang_ky_id: option?.dang_ky_id || "",
+                          });
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="">-- Chọn lớp học --</option>
+                        {lopOptions.map((o) => (
+                          <option key={o.key} value={o.key}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                      {lopOptions.length === 0 && (
+                        <p className="text-xs text-gray-500 mt-1">
+                          Bạn chưa có lớp học nào.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">

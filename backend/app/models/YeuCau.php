@@ -23,13 +23,20 @@ class YeuCau {
         return Database::execute($sql, $params);
     }
 
+    private const SELECT_WITH_LIEN_QUAN = "SELECT yc.*, lh.ten_lop, gs.ho_ten AS ten_gia_su, hs.ho_ten AS ten_hoc_sinh
+                FROM yeu_cau yc
+                LEFT JOIN lop_hoc lh ON yc.lop_hoc_id = lh.lop_hoc_id
+                LEFT JOIN gia_su gs ON yc.gia_su_id = gs.gia_su_id
+                LEFT JOIN dang_ky_lop dkl ON yc.dang_ky_id = dkl.dang_ky_id
+                LEFT JOIN hoc_sinh hs ON dkl.hoc_sinh_id = hs.hoc_sinh_id";
+
     public static function getAll() {
-        $sql = "SELECT * FROM yeu_cau ORDER BY ngay_tao DESC";
+        $sql = self::SELECT_WITH_LIEN_QUAN . " ORDER BY yc.ngay_tao DESC";
         return Database::query($sql);
     }
 
     public static function getByNguoiTao($nguoi_tao_id, $loai_nguoi_tao) {
-        $sql = "SELECT * FROM yeu_cau WHERE nguoi_tao_id = :nguoi_tao_id AND loai_nguoi_tao = :loai_nguoi_tao ORDER BY ngay_tao DESC";
+        $sql = self::SELECT_WITH_LIEN_QUAN . " WHERE yc.nguoi_tao_id = :nguoi_tao_id AND yc.loai_nguoi_tao = :loai_nguoi_tao ORDER BY yc.ngay_tao DESC";
         return Database::query($sql, [
             ':nguoi_tao_id' => $nguoi_tao_id,
             ':loai_nguoi_tao' => $loai_nguoi_tao
@@ -58,14 +65,20 @@ class YeuCau {
         $sql = "UPDATE yeu_cau 
                 SET phan_loai = :phan_loai, 
                     tieu_de = :tieu_de, 
-                    noi_dung = :noi_dung 
+                    noi_dung = :noi_dung,
+                    lop_hoc_id = :lop_hoc_id,
+                    dang_ky_id = :dang_ky_id,
+                    gia_su_id = :gia_su_id
                 WHERE yeu_cau_id = :id AND trang_thai = 'cho_duyet'";
         
         $params = [
-            ':id'        => $id,
-            ':phan_loai' => $data['phan_loai'],
-            ':tieu_de'   => $data['tieu_de'],
-            ':noi_dung'  => $data['noi_dung']
+            ':id'         => $id,
+            ':phan_loai'  => $data['phan_loai'],
+            ':tieu_de'    => $data['tieu_de'],
+            ':noi_dung'   => $data['noi_dung'],
+            ':lop_hoc_id' => $data['lop_hoc_id'] ?? null,
+            ':dang_ky_id' => $data['dang_ky_id'] ?? null,
+            ':gia_su_id'  => $data['gia_su_id'] ?? null
         ];
         
         return Database::execute($sql, $params);

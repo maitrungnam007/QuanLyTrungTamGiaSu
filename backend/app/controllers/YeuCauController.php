@@ -4,12 +4,49 @@ require_once __DIR__ . '/../models/ThongBaoModel.php';
 
 class YeuCauController {
 
+    private const LOAI_BAT_BUOC_LOP = ['huy_lop', 'nghi_hoc', 'nghi_day'];
+
+    // Chuẩn hoá lớp/đăng ký/gia sư liên quan; trả về chuỗi lỗi nếu không hợp lệ.
+    private static function chuanHoaLienQuan(array &$data) {
+        foreach (['lop_hoc_id', 'dang_ky_id', 'gia_su_id'] as $key) {
+            $data[$key] = empty($data[$key]) ? null : $data[$key];
+        }
+
+        // Yêu cầu mở lớp mới chưa gắn với lớp nào (lop_hoc_id của mo_lop dành cho lời mời nhận lớp do Admin tạo)
+        if ($data['phan_loai'] === 'mo_lop') {
+            $data['lop_hoc_id'] = $data['dang_ky_id'] = $data['gia_su_id'] = null;
+            return null;
+        }
+
+        if (in_array($data['phan_loai'], self::LOAI_BAT_BUOC_LOP, true) && empty($data['lop_hoc_id'])) {
+            return "Vui lòng chọn lớp học liên quan!";
+        }
+
+        if (!empty($data['lop_hoc_id'])) {
+            $lopHoc = Database::queryOne("SELECT gia_su_id FROM lop_hoc WHERE lop_hoc_id = ?", [$data['lop_hoc_id']]);
+            if (!$lopHoc) {
+                return "Không tìm thấy lớp học liên quan!";
+            }
+            if (empty($data['gia_su_id'])) {
+                $data['gia_su_id'] = $lopHoc['gia_su_id'];
+            }
+        }
+        return null;
+    }
+
     public function create() {
         $data = json_decode(file_get_contents("php://input"), true);
 
         if (empty($data['nguoi_tao_id']) || empty($data['loai_nguoi_tao']) || empty($data['phan_loai']) || empty($data['tieu_de']) || empty($data['noi_dung'])) {
             http_response_code(400);
             echo json_encode(["status" => "error", "message" => "Thiếu thông tin bắt buộc (người tạo, loại, phân loại, tiêu đề, nội dung)"]);
+            return;
+        }
+
+        $loi = self::chuanHoaLienQuan($data);
+        if ($loi) {
+            http_response_code(400);
+            echo json_encode(["status" => "error", "message" => $loi]);
             return;
         }
 
@@ -208,6 +245,13 @@ class YeuCauController {
         if (empty($data['phan_loai']) || empty($data['tieu_de']) || empty($data['noi_dung'])) {
             http_response_code(400);
             echo json_encode(["status" => "error", "message" => "Vui lòng nhập đầy đủ phân loại, tiêu đề và nội dung!"]);
+            return;
+        }
+
+        $loi = self::chuanHoaLienQuan($data);
+        if ($loi) {
+            http_response_code(400);
+            echo json_encode(["status" => "error", "message" => $loi]);
             return;
         }
 

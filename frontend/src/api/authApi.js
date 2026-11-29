@@ -110,21 +110,4 @@ export const authAPI = {
     getToken: () => localStorage.getItem('token'),
 };
 
-/**
- * OTP API - Gửi và xác minh OTP qua Email
- */
-export const otpAPI = {
-    send: (email) =>
-        request('/otp/send', {
-            method: 'POST',
-            body: JSON.stringify({ email }),
-        }),
-
-    verify: (token, otp) =>
-        request('/otp/verify', {
-            method: 'POST',
-            body: JSON.stringify({ token, otp }),
-        }),
-};
-
-export default { auth: authAPI, otp: otpAPI };
+export default { auth: authAPI };
