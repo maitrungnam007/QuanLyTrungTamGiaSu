@@ -28,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/../app/core/Router.php';
+require_once __DIR__ . '/../app/core/AccessControl.php';
 
 // Autoload controllers
 foreach (glob(__DIR__ . '/../app/controllers/*.php') as $controllerFile) {
@@ -48,6 +49,9 @@ $router = new Router();
 foreach (glob(__DIR__ . '/../app/routes/*.php') as $routeFile) {
     require_once $routeFile;
 }
+
+// Gắn xác thực + phân quyền trước khi dispatch
+AccessControl::enforce();
 
 // Dispatch route
 $router->dispatch();

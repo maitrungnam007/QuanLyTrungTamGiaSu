@@ -31,6 +31,7 @@ try {
     require_once __DIR__ . '/../app/core/Database.php';
     require_once __DIR__ . '/../app/core/JWT.php';
     require_once __DIR__ . '/../app/core/Router.php';
+    require_once __DIR__ . '/../app/core/AccessControl.php';
 
     require_once __DIR__ . '/../app/controllers/AuthController.php';
 
@@ -68,6 +69,9 @@ try {
 
     // Clear any buffered output before dispatch
     ob_end_clean();
+
+    // Gắn xác thực + phân quyền trước khi dispatch
+    AccessControl::enforce();
 
     // Dispatch the route
     Router::dispatch();
