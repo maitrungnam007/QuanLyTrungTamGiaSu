@@ -124,16 +124,12 @@ export default function Login({
 
           {error && <p className="text-red-500 text-sm">{error}</p>}
 
-          <div className="text-right">
-            <a href="#" className="text-red-600 hover:underline text-sm">Quên mật khẩu?</a>
-          </div>
-
           <button
             type="submit"
             disabled={loading}
             className="w-full py-2.5 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 disabled:opacity-60 text-sm"
           >
-            {loading ? 'Đang xử lý...' : 'login'}
+            {loading ? 'Đang xử lý...' : 'Đăng nhập'}
           </button>
         </form>
 

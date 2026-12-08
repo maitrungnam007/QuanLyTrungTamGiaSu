@@ -18,8 +18,9 @@ class AccessControl
     // Whitelist public: [methods, regex path]
     private static $public = [
         [['GET'], '#^/monhoc#'],
-        [['GET'], '#^/lophoc(/|$)#'],
-        [['GET'], '#^/giasu(/|$)#'],
+        [['GET'], '#^/lophoc(/\d+)?$#'],
+        [['GET'], '#^/giasu(/\d+)?$#'],
+        [['GET'], '#^/giasu/media/#'],
         [['GET'], '#^/danhgia#'],
         [['POST'], '#^/auth/(login|register|refresh|logout)$#'],
         [['POST'], '#^/admin/login$#'],
@@ -32,20 +33,29 @@ class AccessControl
         [['*'], '#^/admin#', ['admin']],
         [['*'], '#^/hocphi#', ['admin']],
         [['*'], '#^/doanhthu#', ['admin']],
+        [['GET'], '#^/hocsinh/phuhuynh/\d+(/|$)#', ['admin', 'phu_huynh']],
+        [['GET'], '#^/hocsinh#', ['admin', 'gia_su']],
         [['*'], '#^/hocsinh#', ['admin']],
+        // Phụ huynh chỉ được rút đơn (PUT status) của chính mình - ownership check trong controller
+        [['PUT'], '#^/dangkylop/status/\d+(/|$)#', ['admin', 'phu_huynh']],
         [['GET', 'POST', 'PUT', 'DELETE'], '#^/dangkylop/(status|all)(/|$)#', ['admin']],
-        [['POST'], '#^/dangkylop/create$', ['admin', 'phu_huynh']],
-        [['POST'], '#^/giasu/create$', ['admin']],
+        [['POST'], '#^/dangkylop/create$#', ['admin', 'phu_huynh']],
+        [['POST'], '#^/giasu/create$#', ['admin']],
         [['PUT'], '#^/giasu/approve/#', ['admin']],
         [['DELETE'], '#^/giasu/delete/#', ['admin']],
         [['PUT'], '#^/giasu/update/#', ['admin', 'gia_su']], // gia sư tự sửa hồ sơ (IDOR: chưa check ownership)
-        [['POST'], '#^/giasumonhoc/create$', ['admin', 'gia_su']],
+        [['POST'], '#^/giasumonhoc/create$#', ['admin', 'gia_su']],
         [['PUT', 'DELETE'], '#^/giasumonhoc#', ['admin', 'gia_su']],
         [['POST', 'PUT', 'DELETE'], '#^/monhoc#', ['admin']],
         [['POST', 'PUT', 'DELETE'], '#^/lophoc#', ['admin']],
+        // Gia sư được cập nhật trạng thái buổi học của lớp mình (ownership check trong controller)
+        [['PUT'], '#^/lichhoc/status/\d+(/|$)#', ['admin', 'gia_su']],
         [['POST', 'PUT', 'DELETE'], '#^/lichhoc#', ['admin']],
         [['POST'], '#^/diemdanh#', ['admin', 'gia_su']],
-        [['PUT', 'DELETE'], '#^/yeucau/(status|update|delete)#', ['admin']],
+        // Gia sư được nhận/từ chối lời mời mở lớp gửi tới mình (ownership check trong controller)
+        [['PUT'], '#^/yeucau/status/#', ['admin', 'gia_su']],
+        // Sửa/xóa yêu cầu: mọi role đăng nhập, ownership check trong controller
+        [['PUT', 'DELETE'], '#^/yeucau/(update|delete)#', self::ALL_ROLES],
         // Finance read: admin + gia sư xem lương của mình
         [['GET'], '#^/luonggiasu#', ['admin', 'gia_su']],
         [['POST', 'PUT', 'DELETE'], '#^/luonggiasu#', ['admin']],

@@ -286,7 +286,7 @@ class GiaSu
         $yeuCauCount = Database::queryOne(
             "SELECT COUNT(*) as count 
              FROM yeu_cau 
-             WHERE gia_su_id = ? AND trang_thai IN ('cho_duyet', 'dang_xu_ly')", 
+             WHERE gia_su_id = ? AND phan_loai = 'mo_lop' AND trang_thai IN ('cho_duyet', 'dang_xu_ly')", 
             [$giaSuId]
         )['count'] ?? 0;
 

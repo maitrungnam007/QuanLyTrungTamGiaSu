@@ -1,11 +1,25 @@
 <?php
 require_once __DIR__ . '/../models/HocSinh.php';
+require_once __DIR__ . '/../core/JWT.php';
 
 class HocSinhController
 {
+    private static function currentUser(): ?array
+    {
+        $token = JWT::getTokenFromHeader();
+        return $token ? JWT::decode($token) : null;
+    }
+
     public static function index(): void
     {
         $giaSuId = $_GET['gia_su_id'] ?? null;
+
+        // Gia sư chỉ được xem học sinh thuộc lớp mình phụ trách
+        $user = self::currentUser();
+        if (($user['role'] ?? '') === 'gia_su') {
+            $giaSuId = $user['user_id'] ?? null;
+        }
+
         if ($giaSuId) {
             $data = HocSinh::getByGiaSuId($giaSuId);
             echo json_encode([
@@ -36,6 +50,20 @@ class HocSinhController
 
     public static function show(string $id): void
     {
+        $user = self::currentUser();
+        if (($user['role'] ?? '') === 'gia_su') {
+            $ownStudents = HocSinh::getByGiaSuId($user['user_id'] ?? 0);
+            $ownIds = array_map(fn($s) => (string)($s['hoc_sinh_id'] ?? $s['id'] ?? ''), $ownStudents);
+            if (!in_array((string)$id, $ownIds, true)) {
+                http_response_code(403);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Bạn không có quyền xem học sinh này'
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+        }
+
         $hocSinh = HocSinh::findById($id);
 
         if (!$hocSinh) {

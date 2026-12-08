@@ -111,6 +111,7 @@ class YeuCau {
                 JOIN lop_hoc lh ON yc.lop_hoc_id = lh.lop_hoc_id 
                 LEFT JOIN mon_hoc mh ON lh.mon_hoc_id = mh.mon_hoc_id 
                 WHERE yc.gia_su_id = :gia_su_id 
+                  AND yc.phan_loai = 'mo_lop'
                   AND yc.trang_thai IN ('cho_duyet', 'dang_xu_ly')
                 ORDER BY yc.ngay_tao DESC";
         return Database::query($sql, [':gia_su_id' => $giaSuId]);

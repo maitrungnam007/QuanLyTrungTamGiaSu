@@ -1,11 +1,37 @@
 <?php
 require_once __DIR__ . '/../models/AdminModel.php';
+require_once __DIR__ . '/../models/GiaSu.php';
+require_once __DIR__ . '/../models/PhuHuynh.php';
+require_once __DIR__ . '/../core/Database.php';
 
 class AdminController {
     private $adminModel;
 
     public function __construct() {
         $this->adminModel = new AdminModel();
+    }
+
+    // Lấy thông tin user theo role từ JWT (dùng cho các endpoint /profile/*)
+    private function findProfileUser(int $userId, string $role): ?array {
+        switch ($role) {
+            case 'gia_su':
+                return GiaSu::findById($userId);
+            case 'phu_huynh':
+                return PhuHuynh::findById($userId);
+            default:
+                return $this->adminModel->findById($userId);
+        }
+    }
+
+    private function updateProfileUser(int $userId, string $role, array $data): bool {
+        switch ($role) {
+            case 'gia_su':
+                return GiaSu::update($userId, $data);
+            case 'phu_huynh':
+                return PhuHuynh::update($userId, $data);
+            default:
+                return (bool)$this->adminModel->update($userId, $data);
+        }
     }
 
     /**
@@ -235,24 +261,25 @@ class AdminController {
                 return;
             }
 
-            // Lấy user_id từ token
+            // Lấy user_id và role từ token
             $userId = $decoded['user_id'] ?? null;
+            $role = $decoded['role'] ?? 'admin';
             if (!$userId) {
                 $this->sendResponse(false, 'Token không chứa user_id', null, 401);
                 return;
             }
 
-            // Lấy thông tin admin từ database
-            $admin = $this->adminModel->findById($userId);
-            if (!$admin) {
-                $this->sendResponse(false, 'Không tìm thấy tài khoản admin', null, 404);
+            // Lấy thông tin user từ đúng bảng theo role
+            $profile = $this->findProfileUser($userId, $role);
+            if (!$profile) {
+                $this->sendResponse(false, 'Không tìm thấy tài khoản', null, 404);
                 return;
             }
 
             // Loại bỏ password từ response
-            unset($admin['mat_khau']);
+            unset($profile['mat_khau'], $profile['password']);
 
-            $this->sendResponse(true, 'Lấy thông tin cá nhân thành công', $admin);
+            $this->sendResponse(true, 'Lấy thông tin cá nhân thành công', $profile);
         } catch (Exception $e) {
             $this->sendResponse(false, 'Lỗi: ' . $e->getMessage(), null, 500);
         }
@@ -279,8 +306,9 @@ class AdminController {
                 return;
             }
 
-            // Lấy user_id từ token
+            // Lấy user_id và role từ token
             $userId = $decoded['user_id'] ?? null;
+            $role = $decoded['role'] ?? 'admin';
             if (!$userId) {
                 $this->sendResponse(false, 'Token không chứa user_id', null, 401);
                 return;
@@ -325,7 +353,7 @@ class AdminController {
 
                 // Kiểm tra email đã tồn tại (ngoại trừ email của user hiện tại)
                 $existingAdmin = $this->adminModel->findByEmail($updateData['email']);
-                if ($existingAdmin && $existingAdmin['admin_id'] != $userId) {
+                if ($role === 'admin' && $existingAdmin && $existingAdmin['admin_id'] != $userId) {
                     $this->sendResponse(false, 'Email đã tồn tại', null, 400);
                     return;
                 }
@@ -346,8 +374,8 @@ class AdminController {
                 return;
             }
 
-            // Cập nhật thông tin
-            $result = $this->adminModel->update($userId, $updateData);
+            // Cập nhật thông tin theo đúng role
+            $result = $this->updateProfileUser($userId, $role, $updateData);
 
             if ($result) {
                 $this->sendResponse(true, 'Cập nhật thông tin thành công');
@@ -380,8 +408,9 @@ class AdminController {
                 return;
             }
 
-            // Lấy user_id từ token
+            // Lấy user_id và role từ token
             $userId = $decoded['user_id'] ?? null;
+            $role = $decoded['role'] ?? 'admin';
             if (!$userId) {
                 $this->sendResponse(false, 'Token không chứa user_id', null, 401);
                 return;
@@ -404,10 +433,14 @@ class AdminController {
                 return;
             }
 
-            // Lấy admin từ database
-            $admin = $this->adminModel->findById($userId);
-            if (!$admin) {
-                $this->sendResponse(false, 'Không tìm thấy tài khoản admin', null, 404);
+            // Lấy user từ đúng bảng theo role
+            $tableMap = ['admin' => 'admin', 'gia_su' => 'gia_su', 'phu_huynh' => 'phu_huynh'];
+            $pkMap = ['admin' => 'admin_id', 'gia_su' => 'gia_su_id', 'phu_huynh' => 'phu_huynh_id'];
+            $table = $tableMap[$role] ?? 'admin';
+            $pk = $pkMap[$role] ?? 'admin_id';
+            $account = Database::queryOne("SELECT * FROM {$table} WHERE {$pk} = ?", [$userId]);
+            if (!$account) {
+                $this->sendResponse(false, 'Không tìm thấy tài khoản', null, 404);
                 return;
             }
 
@@ -416,9 +449,9 @@ class AdminController {
             $passwordIsCorrect = false;
             
             // Thử xác minh với bcrypt hash trước
-            if (password_verify($oldPassword, $admin['mat_khau'])) {
+            if (password_verify($oldPassword, $account['mat_khau'])) {
                 $passwordIsCorrect = true;
-            } elseif ($oldPassword === $admin['mat_khau']) {
+            } elseif ($oldPassword === $account['mat_khau']) {
                 // Fallback: so sánh plaintext (tương thích với mật khẩu cũ)
                 $passwordIsCorrect = true;
             }
@@ -438,7 +471,10 @@ class AdminController {
             $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
 
             // Cập nhật mật khẩu
-            $result = $this->adminModel->update($userId, ['mat_khau' => $hashedPassword]);
+            $result = Database::execute(
+                "UPDATE {$table} SET mat_khau = ? WHERE {$pk} = ?",
+                [$hashedPassword, $userId]
+            );
 
             if ($result) {
                 $this->sendResponse(true, 'Thay đổi mật khẩu thành công');

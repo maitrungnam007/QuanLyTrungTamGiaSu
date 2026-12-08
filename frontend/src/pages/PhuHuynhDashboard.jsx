@@ -13,8 +13,11 @@ import {
   Save,
   Eye,
   EyeOff,
+  Star,
 } from "lucide-react";
 import { toast } from "sonner";
+import DanhGiaModal from "../components/DanhGiaModal";
+import { danhGiaAPI } from "../api/danhgiaApi";
 import YeuCauManagement from "../components/YeuCauManagement";
 import LichHocManagement from "../components/LichHocManagement";
 import DangKyLopManagement from "../components/DangKyLopManagement";
@@ -95,6 +98,22 @@ export default function PhuHuynhDashboard({ user, onLogout }) {
     () => user?.id || user?.phu_huynh_id || user?.tai_khoan_id,
     [user],
   );
+
+  const handleRated = async (giaSuId) => {
+    try {
+      const avg = await danhGiaAPI.getAverage(giaSuId);
+      const diemTB = avg?.data?.diem_trung_binh ?? avg?.diem_trung_binh;
+      setTutorsData((prev) =>
+        prev.map((t) =>
+          t.gia_su_id === giaSuId
+            ? { ...t, diem_danh_gia_trung_binh: diemTB ?? t.diem_danh_gia_trung_binh }
+            : t
+        )
+      );
+    } catch (e) {
+      console.error("Lỗi cập nhật điểm đánh giá:", e);
+    }
+  };
 
   const handleMenuClick = (menuId) => {
     if (!VALID_MENU_IDS.has(menuId)) return;
@@ -281,7 +300,13 @@ export default function PhuHuynhDashboard({ user, onLogout }) {
       case "children":
         return <ChildrenContent childrenData={childrenData} />;
       case "tutors":
-        return <TutorsContent tutorsData={tutorsData} />;
+        return (
+          <TutorsContent
+            tutorsData={tutorsData}
+            phuHuynhId={parentId}
+            onRate={handleRated}
+          />
+        );
       case "dang-ky-lop":
         return <DangKyLopManagement user={user} />;
       case "schedule":
@@ -526,7 +551,9 @@ function ChildrenContent({ childrenData }) {
   );
 }
 
-function TutorsContent({ tutorsData }) {
+function TutorsContent({ tutorsData, phuHuynhId, onRate }) {
+  const [ratingTutor, setRatingTutor] = useState(null);
+
   if (!tutorsData.length) {
     return (
       <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 text-center text-gray-500">
@@ -537,6 +564,14 @@ function TutorsContent({ tutorsData }) {
 
   return (
     <div className="space-y-4">
+      {ratingTutor && (
+        <DanhGiaModal
+          tutor={ratingTutor}
+          phuHuynhId={phuHuynhId}
+          onClose={() => setRatingTutor(null)}
+          onSaved={onRate}
+        />
+      )}
       {tutorsData.map((tutor) => (
         <div key={tutor.gia_su_id} className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 hover:shadow-lg transition">
           <div className="flex items-start justify-between gap-4">
@@ -566,6 +601,13 @@ function TutorsContent({ tutorsData }) {
               <p className="font-medium text-gray-800">⭐ {Number(tutor.diem_danh_gia_trung_binh || 0).toFixed(1)}</p>
             </div>
           </div>
+
+          <button
+            onClick={() => setRatingTutor(tutor)}
+            className="mt-4 flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition"
+          >
+            <Star size={16} /> Đánh giá gia sư
+          </button>
         </div>
       ))}
     </div>

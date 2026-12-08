@@ -40,6 +40,10 @@ mysql -uroot -e "CREATE DATABASE IF NOT EXISTS ${DB_NAME} CHARACTER SET utf8mb4 
 TABLE_COUNT=$(mysql -uroot -Nse "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}';")
 if [ "${TABLE_COUNT:-0}" = "0" ] && [ -f "$SQL_DUMP" ]; then
   mysql -uroot "$DB_NAME" < "$SQL_DUMP"
+  NORMALIZE_SQL="/var/www/html/QuanLyTrungTamGiaSu/database/normalize_demo_dates.sql"
+  if [ -f "$NORMALIZE_SQL" ]; then
+    php /var/www/html/QuanLyTrungTamGiaSu/docker/normalize_dates.php "$NORMALIZE_SQL" || true
+  fi
   echo "Imported database from $SQL_DUMP"
 fi
 

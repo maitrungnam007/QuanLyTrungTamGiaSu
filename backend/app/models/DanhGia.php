@@ -19,12 +19,22 @@ class DanhGia {
                     VALUES (:phu_huynh_id, :gia_su_id, :diem_so, :noi_dung, NOW())";
         }
 
-        return Database::execute($sql, [
+        $result = Database::execute($sql, [
             ':phu_huynh_id' => $data['phu_huynh_id'],
             ':gia_su_id'    => $data['gia_su_id'],
             ':diem_so'      => $data['diem_so'],
             ':noi_dung'     => $data['noi_dung'] ?? null
         ]);
+
+        // Cập nhật lại điểm trung bình trên bảng gia_su
+        Database::execute(
+            "UPDATE gia_su gs SET gs.diem_danh_gia_trung_binh =
+                COALESCE((SELECT AVG(d.diem_so) FROM danh_gia d WHERE d.gia_su_id = gs.gia_su_id), 0)
+             WHERE gs.gia_su_id = :gia_su_id",
+            [':gia_su_id' => $data['gia_su_id']]
+        );
+
+        return $result;
     }
 
     public static function getByGiaSu($gia_su_id) {

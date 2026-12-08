@@ -1,8 +1,26 @@
 <?php
 require_once __DIR__ . '/../models/YeuCau.php';
 require_once __DIR__ . '/../models/ThongBaoModel.php';
+require_once __DIR__ . '/../core/JWT.php';
 
 class YeuCauController {
+
+    // Admin toàn quyền; role khác chỉ được sửa/xóa yêu cầu do chính mình tạo
+    private static function checkOwnership($id): bool {
+        $token = JWT::getTokenFromHeader();
+        $user = $token ? JWT::decode($token) : null;
+        if (!$user) return false;
+        if (($user['role'] ?? '') === 'admin') return true;
+        $yc = YeuCau::getById($id);
+        return $yc
+            && (string)$yc['nguoi_tao_id'] === (string)($user['user_id'] ?? '')
+            && ($yc['loai_nguoi_tao'] ?? '') === ($user['role'] ?? '');
+    }
+
+    private static function forbiddenOwnership(): void {
+        http_response_code(403);
+        echo json_encode(["status" => "error", "message" => "Bạn không có quyền thao tác yêu cầu này"]);
+    }
 
     private const LOAI_BAT_BUOC_LOP = ['huy_lop', 'nghi_hoc', 'nghi_day'];
 
@@ -170,6 +188,20 @@ class YeuCauController {
             $yeuCau = YeuCau::getById($id);
             if (!$yeuCau) { http_response_code(404); echo json_encode(["status" => "error", "message" => "Không tìm thấy yêu cầu"]); return; }
 
+            // Gia sư chỉ được nhận/từ chối lời mời mở lớp (mo_lop) gửi tới chính mình
+            $token = JWT::getTokenFromHeader();
+            $user = $token ? JWT::decode($token) : null;
+            if (($user['role'] ?? '') === 'gia_su') {
+                $isTargetRequest = $yeuCau['phan_loai'] === 'mo_lop'
+                    && (string)($yeuCau['gia_su_id'] ?? '') === (string)($user['user_id'] ?? '');
+                $isValidAction = in_array($data['trang_thai'], ['da_duyet', 'tu_choi'], true);
+                if (!$isTargetRequest || !$isValidAction) {
+                    http_response_code(403);
+                    echo json_encode(["status" => "error", "message" => "Bạn không có quyền xử lý yêu cầu này"]);
+                    return;
+                }
+            }
+
             // =================================================================
             // KIỂM TRA TRÙNG LỊCH TRƯỚC KHI CHO PHÉP NHẬN LỚP
             // =================================================================
@@ -240,6 +272,10 @@ class YeuCauController {
     }
 
     public function update($id) {
+        if (!self::checkOwnership($id)) {
+            self::forbiddenOwnership();
+            return;
+        }
         $data = json_decode(file_get_contents("php://input"), true);
 
         if (empty($data['phan_loai']) || empty($data['tieu_de']) || empty($data['noi_dung'])) {
@@ -271,6 +307,10 @@ class YeuCauController {
     }
 
     public function delete($id) {
+        if (!self::checkOwnership($id)) {
+            self::forbiddenOwnership();
+            return;
+        }
         try {
             YeuCau::delete($id);
             echo json_encode(["status" => "success", "message" => "Đã xóa yêu cầu thành công!"]);

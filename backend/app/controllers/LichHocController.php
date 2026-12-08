@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../models/LichHoc.php';
 require_once __DIR__ . '/../models/ThongBaoModel.php';
 require_once __DIR__ . '/../core/Database.php';
+require_once __DIR__ . '/../core/JWT.php';
 
 class LichHocController {
 
@@ -244,6 +245,21 @@ class LichHocController {
             http_response_code(400);
             echo json_encode(["status" => "error", "message" => "Vui lòng cung cấp trạng thái mới"]);
             return;
+        }
+
+        // Gia sư chỉ được đổi trạng thái buổi học thuộc lớp mình phụ trách
+        $token = JWT::getTokenFromHeader();
+        $user = $token ? JWT::decode($token) : null;
+        if (($user['role'] ?? '') === 'gia_su') {
+            $row = Database::queryOne(
+                "SELECT lh.gia_su_id FROM lich_hoc l JOIN lop_hoc lh ON l.lop_hoc_id = lh.lop_hoc_id WHERE l.lich_hoc_id = ?",
+                [$id]
+            );
+            if (!$row || (string)$row['gia_su_id'] !== (string)($user['user_id'] ?? '')) {
+                http_response_code(403);
+                echo json_encode(["status" => "error", "message" => "Bạn không có quyền thao tác buổi học này"]);
+                return;
+            }
         }
 
         try {

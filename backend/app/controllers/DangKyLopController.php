@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../models/DangKyLop.php';
 require_once __DIR__ . '/../models/ThongBaoModel.php';
+require_once __DIR__ . '/../core/JWT.php';
 
 class DangKyLopController {
 
@@ -46,7 +47,23 @@ class DangKyLopController {
         try {
             // Lấy thông tin đăng ký từ DB để biết phụ huynh
             $dangKy = DangKyLop::getById($id);
-            
+
+            // Phụ huynh chỉ được rút đơn (da_huy) của chính mình
+            $token = JWT::getTokenFromHeader();
+            $user = $token ? JWT::decode($token) : null;
+            if (($user['role'] ?? '') === 'phu_huynh') {
+                if (!$dangKy || (string)$dangKy['phu_huynh_id'] !== (string)($user['user_id'] ?? '')) {
+                    http_response_code(403);
+                    echo json_encode(["status" => "error", "message" => "Bạn không có quyền thao tác đơn này"]);
+                    return;
+                }
+                if ($data['trang_thai'] !== 'da_huy') {
+                    http_response_code(403);
+                    echo json_encode(["status" => "error", "message" => "Phụ huynh chỉ có thể rút đơn đăng ký"]);
+                    return;
+                }
+            }
+
             $result = DangKyLop::updateStatus($id, $data['trang_thai']);
             if ($result) {
                 // Thông báo cho phụ huynh về kết quả duyệt
