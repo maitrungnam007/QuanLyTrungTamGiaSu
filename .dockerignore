@@ -9,3 +9,19 @@ backend/vendor
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# File báo cáo / tài liệu nội bộ — không đưa vào image
+*.md
+docker-compose.yml
+Dockerfile
+render.yaml
+vercel.json
+*.xlsx
+
+# Script test thủ công
+backend/test_*.php
+
+# Env local (bí mật) — image dùng ENV mặc định trong Dockerfile
+.env
+backend/.env
+frontend/.env

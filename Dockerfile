@@ -2,6 +2,9 @@
 
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app/frontend
+# Cho phép override API URL khi build, mặc định gọi cùng origin qua /api
+ARG VITE_API_URL=http://localhost/api
+ENV VITE_API_URL=$VITE_API_URL
 COPY frontend/package*.json ./
 RUN npm install
 COPY frontend/ ./
@@ -12,7 +15,15 @@ FROM php:8.2-apache
 ENV DEBIAN_FRONTEND=noninteractive
 ENV APACHE_RUN_USER=www-data \
     APACHE_RUN_GROUP=www-data \
-    APACHE_LOG_DIR=/var/log/apache2
+    APACHE_LOG_DIR=/var/log/apache2 \
+    TZ=Asia/Ho_Chi_Minh \
+    APP_ENV=production \
+    JWT_SECRET=quanly-giasu-dev-secret-change-in-production \
+    DB_HOST=127.0.0.1 \
+    DB_PORT=3306 \
+    DB_NAME=quanlytrungtamgiasu \
+    DB_USER=root \
+    DB_PASSWORD=
 
 RUN apt-get update && apt-get install -y \
     mariadb-server \
