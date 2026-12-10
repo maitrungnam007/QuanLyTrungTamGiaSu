@@ -3,7 +3,7 @@
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app/frontend
 # Cho phép override API URL khi build, mặc định gọi cùng origin qua /api
-ARG VITE_API_URL=http://localhost/api
+ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
 COPY frontend/package*.json ./
 RUN npm install
