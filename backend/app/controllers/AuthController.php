@@ -7,6 +7,7 @@ require_once __DIR__ . '/../models/GiaSuMonHoc.php';
 require_once __DIR__ . '/../models/PhuHuynh.php';
 require_once __DIR__ . '/../models/HocSinh.php';
 require_once __DIR__ . '/../models/ThongBaoModel.php';
+require_once __DIR__ . '/../services/OTPService.php';
 
 class AuthController
 {
@@ -203,6 +204,149 @@ class AuthController
                 ]
             ]
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    public static function forgotPassword(): void
+    {
+        $input = json_decode(file_get_contents('php://input'), true);
+
+        $email = trim($input['email'] ?? '');
+
+        if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Vui lòng nhập địa chỉ email hợp lệ'
+            ], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $user = self::findUserByEmailForLogin($email);
+        if (!$user) {
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi đến email của bạn',
+                'data' => ['token' => null]
+            ], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        try {
+            $result = OTPService::generate($email, 'reset_password');
+            $sent = OTPService::sendEmail($email, $result['otp'], 'reset_password');
+
+            if (!$sent) {
+                http_response_code(500);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Không thể gửi email. Vui lòng thử lại sau.'
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'Đã gửi mã OTP đặt lại mật khẩu đến email của bạn',
+                'data' => ['token' => $result['token']]
+            ], JSON_UNESCAPED_UNICODE);
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Lỗi: ' . $e->getMessage()
+            ], JSON_UNESCAPED_UNICODE);
+        }
+    }
+
+    public static function resetPassword(): void
+    {
+        $input = json_decode(file_get_contents('php://input'), true);
+
+        $token = trim($input['token'] ?? '');
+        $otp = trim($input['otp'] ?? '');
+        $password = $input['password'] ?? '';
+
+        if (empty($token) || empty($otp) || empty($password)) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Vui lòng điền đầy đủ thông tin'
+            ], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        if (strlen($password) < 6) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Mật khẩu phải có ít nhất 6 ký tự'
+            ], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        try {
+            $result = OTPService::verify($token, $otp);
+
+            if (!$result['valid']) {
+                http_response_code(400);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => $result['message']
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+
+            if (($result['type'] ?? 'register') !== 'reset_password') {
+                http_response_code(400);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Mã OTP không hợp lệ cho chức năng này'
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+
+            $email = $result['email'];
+            $user = self::findUserByEmailForLogin($email);
+
+            if (!$user) {
+                http_response_code(400);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Tài khoản không tồn tại'
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+
+            switch ($user['role']) {
+                case 'phu_huynh':
+                    PhuHuynh::update($user['id'], ['mat_khau' => $password]);
+                    break;
+                case 'gia_su':
+                    GiaSu::update($user['id'], ['mat_khau' => $password]);
+                    break;
+                case 'admin':
+                    Admin::updatePassword($user['id'], $password);
+                    break;
+                default:
+                    http_response_code(400);
+                    echo json_encode([
+                        'status' => 'error',
+                        'message' => 'Vai trò không được hỗ trợ'
+                    ], JSON_UNESCAPED_UNICODE);
+                    return;
+            }
+
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.'
+            ], JSON_UNESCAPED_UNICODE);
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Lỗi: ' . $e->getMessage()
+            ], JSON_UNESCAPED_UNICODE);
+        }
     }
 
     public static function register(): void

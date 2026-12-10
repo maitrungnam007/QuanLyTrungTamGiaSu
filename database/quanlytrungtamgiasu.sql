@@ -671,38 +671,6 @@ INSERT INTO `thong_bao` (`thong_bao_id`, `nguoi_gui_id`, `loai_nguoi_gui`, `nguo
 
 -- --------------------------------------------------------
 
---
--- Cấu trúc bảng cho bảng `tin_nhan`
---
-
-CREATE TABLE `tin_nhan` (
-  `tin_nhan_id` int(11) NOT NULL,
-  `cuoc_tro_chuyen_id` varchar(64) DEFAULT NULL,
-  `nguoi_gui_id` int(11) NOT NULL,
-  `loai_nguoi_gui` enum('admin','gia_su','phu_huynh') DEFAULT NULL,
-  `nguoi_nhan_id` int(11) NOT NULL,
-  `loai_nguoi_nhan` enum('admin','gia_su','phu_huynh') DEFAULT NULL,
-  `noi_dung` text DEFAULT NULL,
-  `da_doc` tinyint(1) DEFAULT 0,
-  `ngay_gui` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Đang đổ dữ liệu cho bảng `tin_nhan`
---
-
-INSERT INTO `tin_nhan` (`tin_nhan_id`, `cuoc_tro_chuyen_id`, `nguoi_gui_id`, `loai_nguoi_gui`, `nguoi_nhan_id`, `loai_nguoi_nhan`, `noi_dung`, `da_doc`, `ngay_gui`) VALUES
-(1, NULL, 1, 'phu_huynh', 1, 'gia_su', 'Thầy cho hỏi lịch học', 0, '2026-01-27 15:35:55'),
-(2, NULL, 2, 'phu_huynh', 2, 'gia_su', 'Em hỏi bài', 0, '2026-01-27 15:35:55'),
-(3, NULL, 3, 'phu_huynh', 3, 'gia_su', 'Con em học ổn', 0, '2026-01-27 15:35:55'),
-(4, NULL, 4, 'phu_huynh', 4, 'gia_su', 'Xin đổi giờ', 0, '2026-01-27 15:35:55'),
-(5, NULL, 5, 'phu_huynh', 5, 'gia_su', 'Học phí thế nào', 0, '2026-01-27 15:35:55'),
-(6, NULL, 6, 'phu_huynh', 6, 'gia_su', 'Nhờ thầy hỗ trợ', 0, '2026-01-27 15:35:55'),
-(7, NULL, 7, 'phu_huynh', 7, 'gia_su', 'Con hơi yếu', 0, '2026-01-27 15:35:55'),
-(8, NULL, 8, 'phu_huynh', 8, 'gia_su', 'Xin nghỉ buổi', 0, '2026-01-27 15:35:55'),
-(9, NULL, 9, 'phu_huynh', 9, 'gia_su', 'Cảm ơn thầy', 0, '2026-01-27 15:35:55'),
-(10, NULL, 10, 'phu_huynh', 10, 'gia_su', 'Hỏi lịch thi', 0, '2026-01-27 15:35:55');
-
 -- --------------------------------------------------------
 
 --
@@ -900,16 +868,6 @@ ALTER TABLE `thong_bao`
   ADD KEY `ngay_tao` (`ngay_tao`);
 
 --
--- Chỉ mục cho bảng `tin_nhan`
---
-ALTER TABLE `tin_nhan`
-  ADD PRIMARY KEY (`tin_nhan_id`),
-  ADD KEY `nguoi_nhan_id` (`nguoi_nhan_id`),
-  ADD KEY `da_doc` (`da_doc`),
-  ADD KEY `ngay_gui` (`ngay_gui`),
-  ADD KEY `idx_ctc` (`cuoc_tro_chuyen_id`);
-
---
 -- Chỉ mục cho bảng `yeu_cau`
 --
 ALTER TABLE `yeu_cau`
@@ -1032,12 +990,6 @@ ALTER TABLE `phu_huynh`
 --
 ALTER TABLE `thong_bao`
   MODIFY `thong_bao_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=33;
-
---
--- AUTO_INCREMENT cho bảng `tin_nhan`
---
-ALTER TABLE `tin_nhan`
-  MODIFY `tin_nhan_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
 
 --
 -- AUTO_INCREMENT cho bảng `yeu_cau`

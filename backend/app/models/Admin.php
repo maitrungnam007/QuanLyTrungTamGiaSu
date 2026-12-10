@@ -30,6 +30,15 @@ class Admin
         );
     }
 
+    public static function updatePassword(int $id, string $plainPassword): bool
+    {
+        Database::execute(
+            "UPDATE admin SET mat_khau = ? WHERE admin_id = ?",
+            [password_hash($plainPassword, PASSWORD_DEFAULT), $id]
+        );
+        return true;
+    }
+
     public static function getDetails(int $userId): ?array
     {
         return Database::queryOne(

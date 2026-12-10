@@ -22,7 +22,8 @@ class AccessControl
         [['GET'], '#^/giasu(/\d+)?$#'],
         [['GET'], '#^/giasu/media/#'],
         [['GET'], '#^/danhgia#'],
-        [['POST'], '#^/auth/(login|register|refresh|logout)$#'],
+        [['POST'], '#^/auth/(login|register|refresh|logout|forgot-password|reset-password)$#'],
+        [['POST'], '#^/otp/(send|verify)$#'],
         [['POST'], '#^/admin/login$#'],
         [['POST'], '#^/yeucau/create-guest$#'],
     ];

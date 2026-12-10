@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { authAPI } from '../api/authApi'
+import ForgotPassword from './ForgotPassword'
 
 export default function Login({
   onSwitchToRegister,
@@ -13,6 +14,7 @@ export default function Login({
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [showForgot, setShowForgot] = useState(false)
   const isAdminMode = mode === 'admin'
 
   useEffect(() => {
@@ -110,7 +112,18 @@ export default function Login({
           </div>
 
           <div>
-            <label className="block text-gray-700 text-sm font-medium mb-1">Mật khẩu</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-gray-700 text-sm font-medium">Mật khẩu</label>
+              {!isAdminMode && (
+                <button
+                  type="button"
+                  onClick={() => setShowForgot(true)}
+                  className="text-red-600 text-sm font-medium hover:underline"
+                >
+                  Quên mật khẩu?
+                </button>
+              )}
+            </div>
             <input
               type="password"
               name="password"
@@ -142,6 +155,13 @@ export default function Login({
           </p>
         )}
       </div>
+
+      {showForgot && (
+        <ForgotPassword
+          onClose={() => setShowForgot(false)}
+          onBackToLogin={() => setShowForgot(false)}
+        />
+      )}
     </div>
   )
 }

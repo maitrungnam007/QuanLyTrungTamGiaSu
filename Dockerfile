@@ -23,7 +23,10 @@ ENV APACHE_RUN_USER=www-data \
     DB_PORT=3306 \
     DB_NAME=quanlytrungtamgiasu \
     DB_USER=root \
-    DB_PASSWORD=
+    DB_PASSWORD= \
+    BREVO_API_KEY= \
+    BREVO_FROM_EMAIL= \
+    BREVO_FROM_NAME="Trung tam gia su"
 
 RUN apt-get update && apt-get install -y \
     mariadb-server \

@@ -34,10 +34,11 @@ try {
     require_once __DIR__ . '/../app/core/AccessControl.php';
 
     require_once __DIR__ . '/../app/controllers/AuthController.php';
+    require_once __DIR__ . '/../app/controllers/OTPController.php';
 
     require_once __DIR__ . '/../app/middleware/AuthMiddleware.php';
 
-    // ===== AUTHENTICATION =====
+    // ===== AUTHENTICATION & OTP =====
     require_once __DIR__ . '/../app/routes/auth.php';
 
     // ===== SYSTEM MANAGEMENT =====
@@ -60,7 +61,6 @@ try {
 
     // ===== COMMUNICATION =====
     require_once __DIR__ . '/../app/routes/thongbao.php';
-    require_once __DIR__ . '/../app/routes/tinnhan.php';
 
     // ===== FINANCE =====
     require_once __DIR__ . '/../app/routes/hocphi.php';
