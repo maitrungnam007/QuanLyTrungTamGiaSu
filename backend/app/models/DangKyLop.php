@@ -70,17 +70,31 @@ class DangKyLop {
         
         if ($trang_thai_cu === $trang_thai_moi) return true; 
         
-        if ($trang_thai_cu !== 'da_duyet' && $trang_thai_moi === 'da_duyet') {
+        $isApprove = $trang_thai_cu !== 'da_duyet' && $trang_thai_moi === 'da_duyet';
+        $slotReserved = false;
+
+        if ($isApprove) {
             $sqlCheckCap = "SELECT so_luong_hien_tai, so_luong_toi_da, trang_thai FROM lop_hoc WHERE lop_hoc_id = :lop_hoc_id";
             $lop = Database::query($sqlCheckCap, [':lop_hoc_id' => $lop_hoc_id]);
 
             if (($lop[0]['trang_thai'] ?? '') === 'dong') {
                 throw new Exception("Không thể duyệt đơn! Lớp học này đã bị khóa.");
             }
-            
+
             if ($lop[0]['so_luong_hien_tai'] >= $lop[0]['so_luong_toi_da']) {
                 throw new Exception("Không thể duyệt đơn! Lớp học này đã đạt sĩ số tối đa.");
             }
+
+            // Giữ chỗ nguyên tử: chỉ tăng counter khi còn slot — chống race condition
+            $reserved = Database::execute(
+                "UPDATE lop_hoc SET so_luong_hien_tai = so_luong_hien_tai + 1
+                 WHERE lop_hoc_id = :lop_id AND so_luong_hien_tai < so_luong_toi_da",
+                [':lop_id' => $lop_hoc_id]
+            );
+            if ($reserved === 0) {
+                throw new Exception("Không thể duyệt đơn! Lớp học này đã đạt sĩ số tối đa.");
+            }
+            $slotReserved = true;
         }
 
         $sql = "UPDATE dang_ky_lop SET trang_thai = :trang_thai";
@@ -88,18 +102,19 @@ class DangKyLop {
             $sql .= ", ngay_duyet = CURRENT_TIMESTAMP";
         }
         $sql .= " WHERE dang_ky_id = :id";
-        
+
         $result = Database::execute($sql, [
             ':trang_thai' => $trang_thai_moi,
             ':id' => $id
         ]);
 
         if ($result) {
-            if ($trang_thai_cu !== 'da_duyet' && $trang_thai_moi === 'da_duyet') {
-                Database::execute("UPDATE lop_hoc SET so_luong_hien_tai = so_luong_hien_tai + 1 WHERE lop_hoc_id = :lop_id", [':lop_id' => $lop_hoc_id]);
-            } elseif ($trang_thai_cu === 'da_duyet' && in_array($trang_thai_moi, ['tu_choi', 'da_huy'])) {
-                Database::execute("UPDATE lop_hoc SET so_luong_hien_tai = so_luong_hien_tai - 1 WHERE lop_hoc_id = :lop_id", [':lop_id' => $lop_hoc_id]);
+            if (!$isApprove && $trang_thai_cu === 'da_duyet' && in_array($trang_thai_moi, ['tu_choi', 'da_huy'])) {
+                Database::execute("UPDATE lop_hoc SET so_luong_hien_tai = GREATEST(so_luong_hien_tai - 1, 0) WHERE lop_hoc_id = :lop_id", [':lop_id' => $lop_hoc_id]);
             }
+        } elseif ($slotReserved) {
+            // Cập nhật đăng ký thất bại → hoàn lại slot đã giữ
+            Database::execute("UPDATE lop_hoc SET so_luong_hien_tai = GREATEST(so_luong_hien_tai - 1, 0) WHERE lop_hoc_id = :lop_id", [':lop_id' => $lop_hoc_id]);
         }
         return $result;
     }

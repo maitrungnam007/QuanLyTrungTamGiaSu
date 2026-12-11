@@ -14,7 +14,7 @@ class HocPhiModel extends BaseModel {
                        hp.ngay_tao,
                        hp.ngay_den_han,
                        hp.ngay_thanh_toan,
-                       DATE_FORMAT(hp.ngay_tao, '%m/%Y') as thang,
+                       CONCAT(LPAD(hp.thang, 2, '0'), '/', hp.nam) as thang,
                        hs.ho_ten as ten_hocsinh,
                        lh.ten_lop,
                        mh.ten_mon_hoc,
@@ -30,11 +30,15 @@ class HocPhiModel extends BaseModel {
     }
 
     public function create($data) {
-        $sql = "INSERT INTO {$this->table} (dang_ky_id, so_tien, so_buoi_da_hoc, trang_thai_thanh_toan, ngay_den_han, ngay_tao) 
-                VALUES (:dang_ky_id, :so_tien, :so_buoi_da_hoc, :trang_thai, :ngay_den_han, NOW())";
+        $thang = isset($data['thang']) ? (int)$data['thang'] : (int)date('n');
+        $nam = isset($data['nam']) ? (int)$data['nam'] : (int)date('Y');
+        $sql = "INSERT INTO {$this->table} (dang_ky_id, thang, nam, so_tien, so_buoi_da_hoc, trang_thai_thanh_toan, ngay_den_han, ngay_tao)
+                VALUES (:dang_ky_id, :thang, :nam, :so_tien, :so_buoi_da_hoc, :trang_thai, :ngay_den_han, NOW())";
         $stmt = $this->conn->prepare($sql);
         $stmt->execute([
             ':dang_ky_id' => $data['dang_ky_id'],
+            ':thang' => $thang,
+            ':nam' => $nam,
             ':so_tien' => $data['so_tien'],
             ':so_buoi_da_hoc' => $data['so_buoi_da_hoc'] ?? 0,
             ':trang_thai' => $data['trang_thai_thanh_toan'] ?? 'chua_thanh_toan',

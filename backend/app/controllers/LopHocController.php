@@ -337,12 +337,24 @@ class LopHocController {
             if (($lop[0]['trang_thai'] ?? '') === 'dong') { http_response_code(400); echo json_encode(["status" => "error", "message" => "Lớp đã bị khóa, không thể thêm học sinh"]); return; }
             if ($lop[0]['so_luong_hien_tai'] >= $lop[0]['so_luong_toi_da']) { http_response_code(400); echo json_encode(["status" => "error", "message" => "Lớp đã đầy"]); return; }
 
-            if ($exist) {
-                Database::execute("UPDATE dang_ky_lop SET trang_thai = 'da_duyet', ngay_duyet = CURRENT_TIMESTAMP WHERE dang_ky_id = :id", [':id' => $exist[0]['dang_ky_id']]);
-            } else {
-                Database::execute("INSERT INTO dang_ky_lop (hoc_sinh_id, lop_hoc_id, trang_thai, ngay_duyet) VALUES (:hoc_sinh_id, :lop_hoc_id, 'da_duyet', CURRENT_TIMESTAMP)", [':hoc_sinh_id' => $data['hoc_sinh_id'], ':lop_hoc_id' => $id]);
+            // Giữ chỗ nguyên tử trước khi ghi danh — chống race condition vượt sĩ số
+            $reserved = Database::execute(
+                "UPDATE lop_hoc SET so_luong_hien_tai = so_luong_hien_tai + 1
+                 WHERE lop_hoc_id = :lop_id AND so_luong_hien_tai < so_luong_toi_da",
+                [':lop_id' => $id]
+            );
+            if ($reserved === 0) { http_response_code(400); echo json_encode(["status" => "error", "message" => "Lớp đã đầy"]); return; }
+
+            try {
+                if ($exist) {
+                    Database::execute("UPDATE dang_ky_lop SET trang_thai = 'da_duyet', ngay_duyet = CURRENT_TIMESTAMP WHERE dang_ky_id = :id", [':id' => $exist[0]['dang_ky_id']]);
+                } else {
+                    Database::execute("INSERT INTO dang_ky_lop (hoc_sinh_id, lop_hoc_id, trang_thai, ngay_duyet) VALUES (:hoc_sinh_id, :lop_hoc_id, 'da_duyet', CURRENT_TIMESTAMP)", [':hoc_sinh_id' => $data['hoc_sinh_id'], ':lop_hoc_id' => $id]);
+                }
+            } catch (Exception $upsertEx) {
+                Database::execute("UPDATE lop_hoc SET so_luong_hien_tai = GREATEST(so_luong_hien_tai - 1, 0) WHERE lop_hoc_id = :lop_id", [':lop_id' => $id]);
+                throw $upsertEx;
             }
-            Database::execute("UPDATE lop_hoc SET so_luong_hien_tai = so_luong_hien_tai + 1 WHERE lop_hoc_id = :lop_id", [':lop_id' => $id]);
             http_response_code(201); echo json_encode(["status" => "success", "message" => "Thêm học sinh thành công"]);
         } catch (Exception $e) { http_response_code(400); echo json_encode(["status" => "error", "message" => $e->getMessage()]); }
     }

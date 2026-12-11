@@ -89,13 +89,15 @@ class LichHoc {
                         $gio_bat_dau = $thoi_gian_tung_ngay[$thu]['gio_bat_dau'];
                         $gio_ket_thuc = $thoi_gian_tung_ngay[$thu]['gio_ket_thuc'];
 
-                        Database::execute(
-                            "INSERT INTO lich_hoc (lop_hoc_id, lich_dinh_ky_id, ngay_hoc, gio_bat_dau, gio_ket_thuc, trang_thai) 
-                             VALUES (?, ?, ?, ?, ?, 'chua_hoc')",
-                            [$lop_hoc_id, $mapThuDinhKy[$thu], $current_date, $gio_bat_dau, $gio_ket_thuc]
-                        );
-                        $count_created++;
-                        $existingDates[] = $current_date; 
+                        if (!self::checkConflict($lop_hoc_id, $current_date, $gio_bat_dau, $gio_ket_thuc)) {
+                            Database::execute(
+                                "INSERT INTO lich_hoc (lop_hoc_id, lich_dinh_ky_id, ngay_hoc, gio_bat_dau, gio_ket_thuc, trang_thai)
+                                 VALUES (?, ?, ?, ?, ?, 'chua_hoc')",
+                                [$lop_hoc_id, $mapThuDinhKy[$thu], $current_date, $gio_bat_dau, $gio_ket_thuc]
+                            );
+                            $count_created++;
+                            $existingDates[] = $current_date;
+                        }
                     }
                     $current_date = date('Y-m-d', strtotime($current_date . ' + 1 day'));
                 }

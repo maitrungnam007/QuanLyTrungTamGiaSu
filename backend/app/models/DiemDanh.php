@@ -1,8 +1,23 @@
 <?php
 require_once __DIR__ . '/../core/Database.php';
+require_once __DIR__ . '/LichHoc.php';
 
 class DiemDanh {
-    
+
+    private static function assertCanCreateSchedule($lop_hoc_id, $ngay_hoc, $gio_bat_dau, $gio_ket_thuc) {
+        $lopInfo = Database::queryOne("SELECT so_buoi_hoc FROM lop_hoc WHERE lop_hoc_id = ?", [$lop_hoc_id]);
+        $soBuoiToiDa = (int)($lopInfo['so_buoi_hoc'] ?? 0);
+        if ($soBuoiToiDa > 0) {
+            $cnt = Database::queryOne("SELECT COUNT(*) AS c FROM lich_hoc WHERE lop_hoc_id = ?", [$lop_hoc_id]);
+            if ((int)($cnt['c'] ?? 0) >= $soBuoiToiDa) {
+                throw new Exception("Lớp đã đủ {$soBuoiToiDa} buổi học, không thể tạo thêm lịch. Hãy tăng số buổi của lớp nếu cần học tiếp.");
+            }
+        }
+        if (LichHoc::checkConflict($lop_hoc_id, $ngay_hoc, $gio_bat_dau, $gio_ket_thuc)) {
+            throw new Exception("Không thể tạo buổi học: khung giờ này trùng lịch dạy khác của gia sư hoặc lớp.");
+        }
+    }
+
     public static function getByLichHoc($lich_hoc_id) {
         $sql = "SELECT 
                     hs.hoc_sinh_id, 
@@ -66,7 +81,9 @@ class DiemDanh {
         }
         
         // Nếu chưa có, tạo lịch học mới với giờ mặc định (18:00 - 19:30)
-        $insertSql = "INSERT INTO lich_hoc (lop_hoc_id, ngay_hoc, gio_bat_dau, gio_ket_thuc, trang_thai) 
+        self::assertCanCreateSchedule($lop_hoc_id, $today, '18:00:00', '19:30:00');
+
+        $insertSql = "INSERT INTO lich_hoc (lop_hoc_id, ngay_hoc, gio_bat_dau, gio_ket_thuc, trang_thai)
                       VALUES (:lop_hoc_id, :ngay_hoc, :gio_bat_dau, :gio_ket_thuc, :trang_thai)";
         
         Database::execute($insertSql, [
@@ -133,6 +150,8 @@ class DiemDanh {
         $gioBatDau = $recurring['gio_bat_dau'] ?? '18:00:00';
         $gioKetThuc = $recurring['gio_ket_thuc'] ?? '19:30:00';
         $lichDinhKyId = $recurring['lich_dinh_ky_id'] ?? null;
+
+        self::assertCanCreateSchedule($lop_hoc_id, $targetDate, $gioBatDau, $gioKetThuc);
 
         $insertSql = "INSERT INTO lich_hoc (lop_hoc_id, lich_dinh_ky_id, ngay_hoc, gio_bat_dau, gio_ket_thuc, trang_thai)
                       VALUES (:lop_hoc_id, :lich_dinh_ky_id, :ngay_hoc, :gio_bat_dau, :gio_ket_thuc, :trang_thai)";
